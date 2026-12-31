@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Yıldız Avcısı</title>
+<meta name="claude:search" content="Yıldız Avcısı, uzayda geçen bir kıskaç fırlatma oyunu. Uzay aracının gümüş koluyla kristalleri yakalayıp bölüm hedefine ulaşırsın. İlerleme cihazda otomatik kaydedilir.">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:#120d33}
+body{position:relative;overflow:hidden;color:#eef;font:600 16px system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+#wrap{position:relative;height:100%}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#hud{position:absolute;inset:8px 8px auto;display:flex;gap:6px;pointer-events:none;font:11px/1.6 'Press Start 2P',monospace;text-align:center}
+#hud span{flex:1;padding:7px 2px;border:3px solid #5ef2d0;background:#090622;box-shadow:0 0 10px #5ef2d0,inset 0 0 10px #5ef2d066;color:#ffd66b;white-space:pre-line}
+#hud #l{border-color:#ff7ad9;box-shadow:0 0 10px #ff7ad9,inset 0 0 10px #ff7ad966}
+#ui{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px}
+#ui[hidden]{display:none}
+h1{margin:0;font-size:2rem}
+button{margin-top:16px;padding:14px 44px;border:0;border-radius:40px;background:#ffd66b;color:#231a55;font:800 1.2rem system-ui;cursor:pointer}
+ul{list-style:none;padding:0;margin:12px 0;width:min(280px,100%)}
+li{display:flex;align-items:center;gap:14px;padding:8px 0;font-size:1.2rem}
+li b{margin-left:auto;color:#ffd66b}
+li i{width:var(--s);height:var(--s);margin:0 calc((40px - var(--s))/2);background:var(--c);clip-path:polygon(50% 0,93% 25%,93% 75%,50% 100%,7% 75%,7% 25%)}
+#ui{font:11px/1.9 'Press Start 2P',monospace}
+#ui h1{font-size:1.1rem!important;line-height:1.7;color:#5ef2d0;text-shadow:3px 3px #ff7ad9}
+#ui button{font:1rem 'Press Start 2P',monospace;color:#ffd66b;background:#090622;border:3px solid #ffd66b;border-radius:0;box-shadow:0 0 10px #ffd66b,inset 0 0 10px #ffd66b66}
+#ui ul{box-sizing:border-box;padding:6px 14px;border:3px solid #5ef2d0;background:#090622;box-shadow:0 0 10px #5ef2d0,inset 0 0 10px #5ef2d066}
+#ui li{font-size:.75rem;color:var(--t)}
+#ui li b{color:#ffd66b}
+</style></head><body>
+<div id="wrap"><canvas id="c" tabindex="0" aria-label="Oyun alanı. Dokun veya boşluk tuşuna bas."></canvas>
+<div id="hud"><span id="s"></span><span id="l"></span><span id="t"></span></div><div id="ui"></div></div>
+<script>
+const $=i=>document.getElementById(i),c=$('c'),x=c.getContext('2d'),ui=$('ui'),KEY='yildiz-avcisi';
+const types=[{n:'Gri',col:'#9a97b8',r:28,v:20,w:6},{n:'Turkuaz',col:'#5ef2d0',r:21,v:100,w:2},{n:'Mavi',col:'#4db4ff',r:15,v:300,w:4},{n:'Pembe',col:'#ff7ad9',r:10,v:500,w:1}];
+let W=0,H=0,stars=[],g={level:1,score:0,goal:600,time:45,items:[],mode:'new'},scene='intro',a=0,sw=0,len=50,state='swing',held=null,grip=0,el=0,last=0,saveT=0,saved=false;
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.items)){g=d;saved=true}}catch(e){}
+function save(){const d={...g,items:g.items.slice()};if(held&&scene==='play')d.score+=types[held.k].v;try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
+function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);
+stars=Array.from({length:80},()=>[Math.random()*W,Math.random()*H,Math.random()*1.5+.4])}
+const pos=o=>[24+o.fx*(W-48),230+o.fy*Math.max(60,H-260)];
+function make(){g.items=[];const far={k:3,fx:Math.random()<.5?0:1,fy:1};g.items.push(far);
+for(const k of [2,2,1,1,1,1,0,0,0,0,...Array(Math.min(5,Math.floor(g.level/3))).fill(0)]){let o;for(let n=0;n<80;n++){o={k,fx:Math.random(),fy:Math.random()*.82};const [px,py]=pos(o);
+if(g.items.every(p=>{const [qx,qy]=pos(p);return Math.hypot(px-qx,py-qy)>types[k].r+types[p.k].r+8}))break}g.items.push(o)}g.time=Math.max(32,46-g.level);g.mode='play'}
+function fresh(){g={level:1,score:0,goal:600,items:[]};make()}
+function play(){scene='play';ui.hidden=true;state='swing';len=30;held=null;grip=0;save()}
+function screen(html,fn){ui.hidden=false;ui.innerHTML=html;const b=ui.querySelector('button');b.onclick=fn}
+function intro(){screen('<div style="margin-top:auto"><h1>Yıldız Avcısı</h1><button>'+(saved?'Devam Et':'Başla')+'</button>'+(saved?'<br><button id="re">Yeniden Başla</button>':'')+'<p style="margin:20px 0 0;color:#5ef2d0">Uzayda Mahsur Kaldık Dünyaya Dönebilmek İçin Kristalleri Topla ve Oyunu Tamamla</p></div>',()=>{
+if(saved){if(g.mode==='over')fail();else if(g.mode==='done')final();else play();return}
+list()});
+if(saved)$('re').onclick=list}
+function list(){scene='list';screen('<h1>Kristaller</h1><ul>'+types.map(t=>`<li style="--t:${t.col}"><i style="--c:${t.col};--s:${t.r*1.6}px"></i>${t.n}<b>${t.v} puan</b></li>`).join('')+'</ul><button>Oyna</button>',()=>{fresh();play()})}
+function fail(){scene='over';ui.style.background='#120d33';screen('<div style="font-size:3.5rem">😢</div><h1 style="font-size:1.2rem">Üzgünüm Bu Sefer Başaramadık</h1><button>Yeniden Başlat</button>',()=>{ui.style.background='';fresh();play()})}
+function final(){scene='done';ui.style.background='#120d33';screen('<div style="font-size:3.5rem">🌍🚀</div><h1 style="font-size:1.3rem">Tebrikler Yeterli Kristali Topladık Artık Dünyaya Dönebiliriz</h1><button>Yeniden Oyna</button>',()=>{ui.style.background='';fresh();play()})}
+let conf=[];
+function finish(){conf=[];if(held){g.score+=types[held.k].v;held=null}el=0;state='swing';len=30;grip=0;
+if(g.score>=g.goal){scene='win';if(g.level>=20)g.mode='done';else{g.level++;g.goal=g.score+Math.min(600+g.level*40,1150);make()}}else{scene='lose';g.mode='over'}save()}
+function tap(){if(scene==='play'&&state==='swing')state='out'}
+c.addEventListener('pointerdown',tap);
+addEventListener('keydown',e=>{if(e.code==='Space'&&scene==='play'){e.preventDefault();tap()}});
+addEventListener('resize',size);addEventListener('pagehide',save);document.addEventListener('visibilitychange',()=>{if(document.hidden){save();saved=true}});
+function path(col,pts){x.fillStyle=col;x.beginPath();pts.forEach(p=>x.lineTo(p[0],p[1]));x.fill()}
+function oval(px,py,rx,ry,col){x.fillStyle=col;x.beginPath();x.ellipse(px,py,rx,ry,0,0,7);x.fill()}
+function gem(k,px,py){const {r,col}=types[k];x.shadowColor=col;x.shadowBlur=12;
+path(col,[0,1,2,3,4,5].map(i=>[px+Math.sin(i*Math.PI/3)*r,py-Math.cos(i*Math.PI/3)*r]));x.shadowBlur=0;path('#fff6',[[px,py-r],[px,py],[px-r*.87,py-r/2]])}
+function silver(w,pts){for(const [col,lw] of [['#6d7488',w+2],['#cfd6e6',w],['#fff',w/4]]){x.strokeStyle=col;x.lineWidth=lw;x.lineCap=x.lineJoin='round';x.beginPath();pts.forEach(p=>x.lineTo(p[0],p[1]));x.stroke()}}
+function ship(sx,sy,ang,L,close,k,tilt=Math.PI/2){const hx=sx+Math.sin(ang)*L,hy=sy+48+Math.cos(ang)*L;
+if(L){silver(3.5,[[sx,sy+42],[hx,hy]]);
+x.save();x.translate(hx,hy);x.rotate(-ang);const R=k==null?9:types[k].r,w=R*.95+3-close*3,e=R*1.6+5-close*2;
+if(k!=null)gem(k,0,R+4);
+for(const d of [-1,1])silver(2,[[d*3,1],[d*w,R*.7+3],[d*w*(1-close*.55),e]]);
+silver(2,[[0,2],[0,e+2-close*3]]);oval(0,0,5,4,'#aab2c8');x.restore()}
+x.save();x.translate(sx,sy);x.rotate(tilt);x.scale(.8,.8);const fl=18+Math.random()*10;
+for(const d of [-1,1]){path('#ff9d42',[[-46,d*3],[-46-fl,d*9],[-46,d*15]]);
+path('#e0475b',[[14,d*9],[-24,d*56],[-40,d*56],[-30,d*9]]);
+path('#eef1f8',[[-26,d*50],[-24,d*56],[-40,d*56],[-39,d*50]]);
+path('#aeb6cc',[[-30,d*10],[-52,d*28],[-58,d*28],[-48,d*8]]);
+path('#59607a',[[-48,d*2],[-48,d*16],[-36,d*16],[-36,d*2]])}
+path('#eef1f8',[[-46,-12],[18,-15],[44,-9],[62,0],[44,9],[18,15],[-46,12]]);
+path('#e0475b',[[-46,-2],[0,-2],[0,2],[-46,2]]);
+oval(24,0,17,8,'#2b3566');oval(25,0,14,6,'#69dcff');oval(30,-2,5,2,'#fff');x.restore()}
+function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;
+x.clearRect(0,0,W,H);stars.forEach((s,i)=>oval(s[0],s[1],s[2],s[2],i%5?'#fff8':'#ffd66baa'));
+let sx=W/2,sy=108,fade=0;
+if(scene==='play'){g.time-=dt;
+if(state==='swing'){sw+=dt*(1+(g.level-1)*.035);a=Math.sin(sw*1.7)*1.25}
+else if(state==='out'){len+=400*dt;const tx=sx+Math.sin(a)*(len+10),ty=sy+48+Math.cos(a)*(len+10);
+const i=g.items.findIndex(o=>{const [px,py]=pos(o);return Math.hypot(px-tx,py-ty)<types[o.k].r+9});
+if(i>=0){held=g.items.splice(i,1)[0];state='grab'}else if(tx<0||tx>W||ty>H)state='in'}
+else if(state==='grab'){grip+=dt/.3;if(grip>=1){grip=1;state='in'}}
+else{len-=(held?380/(1+types[held.k].w*.5):550)*dt;if(len<=30){len=30;state='swing';grip=0;if(held){g.score+=types[held.k].v;held=null}save()}}
+if((saveT+=dt)>.5){saveT=0;save()}
+if(g.time<=0||(!g.items.length&&!held&&state==='swing'))finish()}
+if(scene==='play')g.items.forEach(o=>gem(o.k,...pos(o)));
+if(scene==='play')ship(sx,sy,a,len,grip,held?held.k:null);
+if(scene==='intro')ship(sx,H*.14,.25,H*.13,1,3);
+if(scene==='win'){el+=dt;const m=Math.min(el/1,1),r=Math.max(0,el-1.3);sy=108+(H/2-108)*m*m*(3-2*m);sx+=r*r*W*.9;
+ship(sx,sy,0,0,0,null,Math.PI/2*(1-Math.min(1,r*3)));fade=Math.min(1,Math.max(0,el-2));if(el>1&&!conf.length)conf=Array.from({length:120},(_,i)=>({x:W/2,y:H/2,vx:(Math.random()-.5)*420,vy:-Math.random()*450,c:['#ffd66b','#ff7ad9','#5ef2d0','#4db4ff'][i%4]}));
+for(const q of conf){q.vy+=420*dt;q.x+=q.vx*dt;q.y+=q.vy*dt;x.fillStyle=q.c;x.fillRect(q.x,q.y,7,11)}
+if(g.mode==='done'){fade=0;if(el>3)final()}else{if(el>3.3){fade=Math.max(0,4-el);ui.hidden=true}if(el>3.3){x.clearRect(0,0,W,H)}
+if(el>3){x.fillStyle='#000';x.fillRect(0,0,W,H);x.fillStyle='#fff';x.textAlign='center';x.font='800 28px system-ui';x.fillText('Bölüm '+g.level,W/2,H/2);fade=0}
+if(el>4.2)play()}}
+if(scene==='lose'){el+=dt;ship(sx,108-el*el*160,0,0,0,null,Math.PI/2-Math.min(el*6,Math.PI));if(el>1.4)fail()}
+if(fade){x.fillStyle=`rgba(0,0,0,${fade})`;x.fillRect(0,0,W,H)}
+const show=scene==='play';$('hud').style.display=show?'flex':'none';
+if(show){$('s').textContent='PUAN\n'+g.score+'/'+g.goal;$('l').textContent='BÖLÜM\n'+g.level+'/20';$('t').textContent='SÜRE\n'+Math.max(0,Math.ceil(g.time))}
+requestAnimationFrame(frame)}
+size();intro();requestAnimationFrame(frame);
+</script></body></html>
