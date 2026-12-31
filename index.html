@@ -27,32 +27,33 @@ li i{width:var(--s);height:var(--s);margin:0 calc((40px - var(--s))/2);backgroun
 #ui ul{box-sizing:border-box;padding:6px 14px;border:3px solid #5ef2d0;background:#090622;box-shadow:0 0 10px #5ef2d0,inset 0 0 10px #5ef2d066}
 #ui li{font-size:.75rem;color:var(--t)}
 #ui li b{color:#ffd66b}
+#ui li:last-child i{clip-path:circle()}
 </style></head><body>
 <div id="wrap"><canvas id="c" tabindex="0" aria-label="Oyun alanı. Dokun veya boşluk tuşuna bas."></canvas>
 <div id="hud"><span id="s"></span><span id="l"></span><span id="t"></span></div><div id="ui"></div></div>
 <script>
 const $=i=>document.getElementById(i),c=$('c'),x=c.getContext('2d'),ui=$('ui'),KEY='yildiz-avcisi';
-const types=[{n:'Gri',col:'#9a97b8',r:28,v:20,w:6},{n:'Turkuaz',col:'#5ef2d0',r:21,v:100,w:2},{n:'Mavi',col:'#4db4ff',r:15,v:300,w:4},{n:'Pembe',col:'#ff7ad9',r:10,v:500,w:1}];
+const types=[{n:'Gri',col:'#9a97b8',r:28,v:20,w:6},{n:'Turkuaz',col:'#5ef2d0',r:21,v:100,w:2},{n:'Mavi',col:'#4db4ff',r:15,v:300,w:4},{n:'Pembe',col:'#ff7ad9',r:10,v:500,w:1},{n:'Zaman',col:'#7dff6b',r:12,v:0,w:1}];
 let W=0,H=0,stars=[],g={level:1,score:0,goal:600,time:45,items:[],mode:'new'},scene='intro',a=0,sw=0,len=50,state='swing',held=null,grip=0,el=0,last=0,saveT=0,saved=false;
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.items)){g=d;saved=true}}catch(e){}
-function save(){const d={...g,items:g.items.slice()};if(held&&scene==='play')d.score+=types[held.k].v;try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
+function save(){const d={...g,items:g.items.slice()};if(held&&scene==='play'){d.score+=types[held.k].v;if(held.k===4)d.time+=5}try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
 function size(){const d=devicePixelRatio||1;W=c.clientWidth;H=c.clientHeight;c.width=W*d;c.height=H*d;x.setTransform(d,0,0,d,0,0);
 stars=Array.from({length:80},()=>[Math.random()*W,Math.random()*H,Math.random()*1.5+.4])}
 const pos=o=>[24+o.fx*(W-48),230+o.fy*Math.max(60,H-260)];
-function make(){g.items=[];const far={k:3,fx:Math.random()<.5?0:1,fy:1};g.items.push(far);
+function make(){g.items=[];const far={k:3,fx:Math.random()<.5?0:1,fy:1};g.items.push(far,{k:4,fx:1-far.fx,fy:1});
 for(const k of [2,2,1,1,1,1,0,0,0,0,...Array(Math.min(5,Math.floor(g.level/3))).fill(0)]){let o;for(let n=0;n<80;n++){o={k,fx:Math.random(),fy:Math.random()*.82};const [px,py]=pos(o);
-if(g.items.every(p=>{const [qx,qy]=pos(p);return Math.hypot(px-qx,py-qy)>types[k].r+types[p.k].r+8}))break}g.items.push(o)}g.time=Math.max(32,46-g.level);g.mode='play'}
+if(g.items.every(p=>{const [qx,qy]=pos(p);return Math.hypot(px-qx,py-qy)>types[k].r+types[p.k].r+8}))break}g.items.push(o)}g.time=45;g.mode='play'}
 function fresh(){g={level:1,score:0,goal:600,items:[]};make()}
-function play(){scene='play';ui.hidden=true;state='swing';len=30;held=null;grip=0;save()}
+function play(){scene='play';ui.hidden=true;state='swing';len=30;held=null;grip=0;plus=0;save()}
 function screen(html,fn){ui.hidden=false;ui.innerHTML=html;const b=ui.querySelector('button');b.onclick=fn}
 function intro(){screen('<div style="margin-top:auto"><h1>Yıldız Avcısı</h1><button>'+(saved?'Devam Et':'Başla')+'</button>'+(saved?'<br><button id="re">Yeniden Başla</button>':'')+'<p style="margin:20px 0 0;color:#5ef2d0">Uzayda Mahsur Kaldık Dünyaya Dönebilmek İçin Kristalleri Topla ve Oyunu Tamamla</p></div>',()=>{
 if(saved){if(g.mode==='over')fail();else if(g.mode==='done')final();else play();return}
 list()});
 if(saved)$('re').onclick=list}
-function list(){scene='list';screen('<h1>Kristaller</h1><ul>'+types.map(t=>`<li style="--t:${t.col}"><i style="--c:${t.col};--s:${t.r*1.6}px"></i>${t.n}<b>${t.v} puan</b></li>`).join('')+'</ul><button>Oyna</button>',()=>{fresh();play()})}
+function list(){scene='list';screen('<h1>Kristaller</h1><ul>'+types.map(t=>`<li style="--t:${t.col}"><i style="--c:${t.col};--s:${t.r*1.6}px"></i>${t.n}<b>${t.v?t.v+' puan':'+5 sn'}</b></li>`).join('')+'</ul><button>Oyna</button>',()=>{fresh();play()})}
 function fail(){scene='over';ui.style.background='#120d33';screen('<div style="font-size:3.5rem">😢</div><h1 style="font-size:1.2rem">Üzgünüm Bu Sefer Başaramadık</h1><button>Yeniden Başlat</button>',()=>{ui.style.background='';fresh();play()})}
 function final(){scene='done';ui.style.background='#120d33';screen('<div style="font-size:3.5rem">🌍🚀</div><h1 style="font-size:1.3rem">Tebrikler Yeterli Kristali Topladık Artık Dünyaya Dönebiliriz</h1><button>Yeniden Oyna</button>',()=>{ui.style.background='';fresh();play()})}
-let conf=[];
+let conf=[],plus=0;
 function finish(){conf=[];if(held){g.score+=types[held.k].v;held=null}el=0;state='swing';len=30;grip=0;
 if(g.score>=g.goal){scene='win';if(g.level>=20)g.mode='done';else{g.level++;g.goal=g.score+Math.min(600+g.level*40,1150);make()}}else{scene='lose';g.mode='over'}save()}
 function tap(){if(scene==='play'&&state==='swing')state='out'}
@@ -62,6 +63,8 @@ addEventListener('resize',size);addEventListener('pagehide',save);document.addEv
 function path(col,pts){x.fillStyle=col;x.beginPath();pts.forEach(p=>x.lineTo(p[0],p[1]));x.fill()}
 function oval(px,py,rx,ry,col){x.fillStyle=col;x.beginPath();x.ellipse(px,py,rx,ry,0,0,7);x.fill()}
 function gem(k,px,py){const {r,col}=types[k];x.shadowColor=col;x.shadowBlur=12;
+if(k===4){oval(px,py,r,r,col);x.shadowBlur=0;oval(px,py,r-3,r-3,'#fff');
+x.strokeStyle='#231a55';x.lineWidth=2;x.lineCap='round';x.beginPath();x.moveTo(px,py-r+5);x.lineTo(px,py);x.lineTo(px+r-6,py+2);x.stroke();return}
 path(col,[0,1,2,3,4,5].map(i=>[px+Math.sin(i*Math.PI/3)*r,py-Math.cos(i*Math.PI/3)*r]));x.shadowBlur=0;path('#fff6',[[px,py-r],[px,py],[px-r*.87,py-r/2]])}
 function silver(w,pts){for(const [col,lw] of [['#6d7488',w+2],['#cfd6e6',w],['#fff',w/4]]){x.strokeStyle=col;x.lineWidth=lw;x.lineCap=x.lineJoin='round';x.beginPath();pts.forEach(p=>x.lineTo(p[0],p[1]));x.stroke()}}
 function ship(sx,sy,ang,L,close,k,tilt=Math.PI/2){const hx=sx+Math.sin(ang)*L,hy=sy+48+Math.cos(ang)*L;
@@ -88,11 +91,12 @@ else if(state==='out'){len+=400*dt;const tx=sx+Math.sin(a)*(len+10),ty=sy+48+Mat
 const i=g.items.findIndex(o=>{const [px,py]=pos(o);return Math.hypot(px-tx,py-ty)<types[o.k].r+9});
 if(i>=0){held=g.items.splice(i,1)[0];state='grab'}else if(tx<0||tx>W||ty>H)state='in'}
 else if(state==='grab'){grip+=dt/.3;if(grip>=1){grip=1;state='in'}}
-else{len-=(held?380/(1+types[held.k].w*.5):550)*dt;if(len<=30){len=30;state='swing';grip=0;if(held){g.score+=types[held.k].v;held=null}save()}}
+else{len-=(held?380/(1+types[held.k].w*.5):550)*dt;if(len<=30){len=30;state='swing';grip=0;if(held){g.score+=types[held.k].v;if(held.k===4){g.time=Math.max(0,g.time)+5;plus=1.5}held=null}save()}}
 if((saveT+=dt)>.5){saveT=0;save()}
-if(g.time<=0||(!g.items.length&&!held&&state==='swing'))finish()}
+if((g.time<=0&&!(held&&held.k===4))||(!g.items.length&&!held&&state==='swing'))finish()}
 if(scene==='play')g.items.forEach(o=>gem(o.k,...pos(o)));
 if(scene==='play')ship(sx,sy,a,len,grip,held?held.k:null);
+if(scene==='play'&&plus>0){plus-=dt;x.fillStyle='#7dff6b';x.textAlign='center';x.font="20px 'Press Start 2P',monospace";x.fillText('+5',W-45,95-(1.5-plus)*12)}
 if(scene==='intro')ship(sx,H*.14,.25,H*.13,1,3);
 if(scene==='win'){el+=dt;const m=Math.min(el/1,1),r=Math.max(0,el-1.3);sy=108+(H/2-108)*m*m*(3-2*m);sx+=r*r*W*.9;
 ship(sx,sy,0,0,0,null,Math.PI/2*(1-Math.min(1,r*3)));fade=Math.min(1,Math.max(0,el-2));if(el>1&&!conf.length)conf=Array.from({length:120},(_,i)=>({x:W/2,y:H/2,vx:(Math.random()-.5)*420,vy:-Math.random()*450,c:['#ffd66b','#ff7ad9','#5ef2d0','#4db4ff'][i%4]}));
